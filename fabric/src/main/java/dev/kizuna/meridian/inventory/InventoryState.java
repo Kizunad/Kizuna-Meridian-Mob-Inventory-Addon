@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ItemStackWithSlot;
 import net.minecraft.world.damagesource.DamageSource;
@@ -17,6 +18,8 @@ import org.slf4j.LoggerFactory;
 /** 每只已登记实体的一份状态；坏存档原样保留，禁止继续写入和补发。 */
 public final class InventoryState {
     private static final Logger LOGGER = LoggerFactory.getLogger(InventoryState.class);
+    // 原版实体存档里的身份字段。
+    private static final String SAVED_IDENTITY_KEY = "UUID";
     private MobInventory inventory = new MobInventory();
     private InventoryStorage.Phase phase = InventoryStorage.Phase.NEW;
     private Dynamic<?> damagedData;
@@ -77,8 +80,13 @@ public final class InventoryState {
         observed = false;
         Optional<Dynamic<?>> raw = input.read(InventoryStorage.KEY, Codec.PASSTHROUGH);
         if (raw.isEmpty()) {
+            // 存过盘的实体一定带 UUID：没有本字段说明是装模组前的旧生物，按已出生处理、不补发。
+            // /summon 和刷怪笼也走读档，但它们的模板不带 UUID，是新出生的，留给首次加入世界时照常发出生配装。
             inventory = new MobInventory();
-            phase = InventoryStorage.Phase.READY;
+            phase = InventoryStorage.Phase.NEW;
+            if (input.read(SAVED_IDENTITY_KEY, UUIDUtil.CODEC).isPresent()) {
+                phase = InventoryStorage.Phase.READY;
+            }
             damagedData = null;
             diagnostic = null;
             return;

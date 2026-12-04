@@ -6,6 +6,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ConversionParams;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -161,6 +162,24 @@ public final class PickupGameTest {
         int b = MobInventories.inventory(second).peek(0).getCount();
         context.assertTrue(!item.isAlive() && Math.min(a, b) == SURPLUS && Math.max(a, b) == BONE_LIMIT,
                 "争抢同堆没有按提交时的实物余量拾取");
+        context.succeed();
+    }
+
+    @GameTest
+    public void villagerConversionSpillsPackInsteadOfDeletingIt(GameTestHelper context) {
+        // 村民被僵尸咬成僵尸村民时，原实体被丢弃；背囊里的钱币要原样掉在原地，不能随旧实体消失。
+        var villager = context.spawn(EntityTypes.VILLAGER, InventoryTestSupport.SPAWN);
+        var coins = new ItemStack(Items.EMERALD, SURPLUS);
+        coins.set(DataComponents.CUSTOM_NAME, Component.literal("purse"));
+        MobInventories.inventory(villager).insertAt(MobInventory.ROW_SIZE, coins.copy());
+        var zombie = villager.convertTo(EntityTypes.ZOMBIE_VILLAGER,
+                ConversionParams.single(villager, true /* keepEquipment */, true /* preserveCanPickUpLoot */),
+                converted -> { });
+        var area = villager.getBoundingBox().inflate(1);
+        var drops = context.getLevel().getEntitiesOfClass(ItemEntity.class, area,
+                item -> ItemStack.matches(coins, item.getItem()));
+        context.assertTrue(zombie != null && villager.isRemoved(), "村民没有转化成僵尸村民");
+        context.assertTrue(drops.size() == 1, "转化后背囊里的钱币没有原样掉出：" + drops.size());
         context.succeed();
     }
 

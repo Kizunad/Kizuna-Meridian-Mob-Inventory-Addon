@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.server.level.ServerLevel;
 
 public final class MobInventoryFabric implements ModInitializer {
@@ -36,8 +35,9 @@ public final class MobInventoryFabric implements ModInitializer {
         });
         InventoryCommands.register();
         ServerLivingEntityEvents.MOB_CONVERSION.register((previous, next, params) -> {
-            if (MobInventories.usesSkeletonSupplies(previous) && next.getType() == EntityTypes.STRAY
-                    && previous.level() instanceof ServerLevel level) {
+            // 转化（细雪冻成流髑、村民被咬成僵尸村民、僵尸泡成溺尸、猪灵进主世界、被雷劈……）时旧实体被丢弃，
+            // 不走死亡结算；背囊里的东西原样掉在原地，否则随旧实体一起消失。
+            if (MobInventories.supports(previous) && previous.level() instanceof ServerLevel level) {
                 MobInventories.state(previous).spillOnConversion(previous, level);
             }
         });

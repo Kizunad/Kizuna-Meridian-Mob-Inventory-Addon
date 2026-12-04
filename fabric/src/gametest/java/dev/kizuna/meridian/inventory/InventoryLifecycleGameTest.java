@@ -19,6 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.gamerules.GameRules;
 
@@ -67,6 +68,25 @@ public final class InventoryLifecycleGameTest {
             Skeleton emptyReload = InventoryTestSupport.reload(context, loaded);
             InventoryTestSupport.assertEmpty(context, MobInventories.inventory(emptyReload));
             context.assertTrue(InventoryTestSupport.drops(emptyReload).isEmpty(), "卸载或重载生成了掉落物");
+        } finally {
+            MobInventoryFabric.BIRTH_ITEMS.start(level.getServer());
+        }
+        context.succeed();
+    }
+
+    @GameTest(maxTicks = InventoryTestSupport.TIMEOUT)
+    public void summonedSkeletonReceivesBirthItems(GameTestHelper context) {
+        // /summon 和刷怪笼都按实体模板「读档」生成，模板里没有 UUID；它们是新出生的，照常发出生配装。
+        ServerLevel level = context.getLevel();
+        try {
+            loadBirthFixture(level);
+            var at = context.absolutePos(InventoryTestSupport.SPAWN);
+            InventoryCommandsGameTest.run(level.getServer().createCommandSourceStack(),
+                    "summon minecraft:skeleton " + at.getX() + " " + at.getY() + " " + at.getZ());
+            var summoned = level.getEntities(EntityTypes.SKELETON, new AABB(at).inflate(1), skeleton -> true);
+            context.assertTrue(summoned.size() == 1, "没有召唤出骷髅：" + summoned.size());
+            ItemStack born = MobInventories.inventory(summoned.getFirst()).peek(MobInventory.ROW_SIZE);
+            context.assertTrue(born.is(Items.DIAMOND) && born.getCount() == BIRTH_COUNT, "召唤的骷髅没拿到出生配装");
         } finally {
             MobInventoryFabric.BIRTH_ITEMS.start(level.getServer());
         }
